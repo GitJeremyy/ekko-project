@@ -1,0 +1,313 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/mulish";
+@import "@fontsource-variable/jost";
+@import "@fontsource-variable/bodoni-moda";
+
+.stage {
+  color: var(--text);
+  line-height: 1.25;
+  font-weight: 700;
+  text-align: center;
+  transition: opacity 0.35s;
+}
+.stage.off { opacity: 0; }
+.stage [hidden] { display: none; }
+.stage p { text-wrap: balance; overflow-wrap: anywhere; }
+.line, .next, .past p { margin: 0; }
+
+.lyrics {
+  --halo:
+    0 0 0.05em var(--shadow),
+    0 0.04em 0.12em var(--shadow),
+    0 0 0.5em color-mix(in srgb, var(--shadow) 75%, transparent);
+  position: relative;
+  text-shadow: var(--halo);
+}
+.ghost { position: absolute; }
+/* Le mot chanté rayonne de sa propre couleur. */
+.karaoke .word, .drift .word, .focus .word { text-shadow: 0 0 calc(var(--hit, 0) * 0.55em) var(--accent), var(--halo); }
+.word { position: relative; display: inline-block; white-space: pre; }
+
+/* Karaoké */
+.karaoke .line, .karaoke .next { min-height: 1.25em; transform-origin: top; }
+.karaoke .word { transform-origin: bottom; }
+.karaoke .next { margin-top: 0.35em; font-size: 0.5em; font-weight: 600; opacity: 0.75; }
+.karaoke .word { color: color-mix(in srgb, var(--text) 78%, var(--shadow)); }
+.karaoke .word::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  color: var(--accent);
+  text-shadow: none; /* le halo du mot de base suffit ; ici il serait coupé net */
+  clip-path: inset(-0.4em calc(100% - var(--p, 0) * 100%) -0.4em 0);
+}
+
+/* Dérive 3D : deux rangées superposées, placées par `styles.ts` */
+.drift { perspective: 14em; padding: 0.2em 0.8em; }
+.drift .line { display: grid; align-items: end; justify-items: center; height: 2.3em; font-size: 1.35em; font-weight: 800; line-height: 1.15; max-width: 11em; margin: 0 auto; }
+.row { grid-area: 1 / 1; white-space: nowrap; }
+
+/* Grand mur */
+.wall { font-weight: 900; line-height: 1; text-transform: uppercase; letter-spacing: -0.02em; }
+.wall .line { font-size: 1.7em; max-width: 9em; margin: 0 auto; }
+.wall .word { transform-origin: bottom; color: color-mix(in srgb, var(--accent) var(--lit, 100%), var(--text)); }
+.wall .letter { display: inline-block; white-space: pre; }
+.wall .past p { max-width: 15em; margin: 0 auto 0.15em; opacity: 0.55; }
+.wall .past p:first-child:not(:last-child) { opacity: 0.25; }
+
+/* Mise au point */
+.focus .line { font-size: 1.15em; letter-spacing: 0.01em; }
+
+/* Messages */
+.messages {
+  /* La police d'Apple ne peut pas être livrée avec l'application : Inter, très proche, la remplace si elle n'est pas installée. */
+  font-family: "SF Pro Text", "SF Pro", "SF Pro Display", "Inter Variable", "Segoe UI", sans-serif;
+  letter-spacing: -0.01em;
+  width: 10em;
+  max-width: 100%;
+  height: 5em;
+  margin: 0 auto;
+  overflow: hidden;
+  font-weight: 400;
+  text-align: left;
+  text-shadow: none;
+  mask-image: linear-gradient(transparent, #000 22%);
+}
+.thread { position: absolute; inset: auto 0.3em 0.05em; display: flex; flex-direction: column; align-items: flex-start; gap: 0.12em; transition: opacity 0.5s; }
+.thread.over { opacity: 0; }
+.bubble, .resting .bubble.line {
+  position: relative;
+  display: block;
+  flex: none;
+  max-width: 78%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.3em 0.7em 0.36em;
+  border-radius: 1em;
+  color: #fff;
+  background: #3a3a3c;
+  font-size: 0.46em;
+  line-height: 1.25;
+  text-wrap: wrap !important;
+  transform-origin: 0 100%;
+}
+.bubble.mine { align-self: flex-end; background: #0a84ff; transform-origin: 100% 100%; }
+/* La pointe : un carré dont un quart de cercle est retiré. */
+.bubble::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: -0.26em;
+  width: 0.75em;
+  height: 0.75em;
+  background: inherit;
+  mask-image: radial-gradient(circle at 0 0, transparent 69%, #000 71%);
+}
+.bubble.mine::after { left: auto; right: -0.26em; mask-image: radial-gradient(circle at 100% 0, transparent 69%, #000 71%); }
+/* Plusieurs messages de suite du même côté : seul le dernier a sa pointe. */
+.bubble:not(.mine):has(+ .bubble:not(.mine))::after, .mine:has(+ .mine)::after { display: none; }
+.messages .notes { position: absolute; inset: auto 0 0.4em; }
+
+.drift .word, .focus .word { color: color-mix(in srgb, var(--accent) var(--lit, 0%), var(--text)); }
+
+/* Pochette */
+.art {
+  position: relative;
+  width: 7em;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 0.35em;
+  background: var(--shadow);
+  box-shadow: 0 0.2em 0.7em rgb(0 0 0 / 0.45);
+}
+.cover, .veil { border-radius: inherit; }
+.cover { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sheet { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+
+.bar {
+  position: relative;
+  flex: none;
+  padding: 0.14em 0.35em 0.12em;
+  border-radius: 0 0 0.35em 0.35em;
+  color: var(--text);
+  background: color-mix(in srgb, var(--shadow) 74%, transparent);
+  backdrop-filter: blur(0.3em) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+  line-height: 1.3;
+}
+.title, .artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.title { font-size: max(0.29em, 11px); }
+.artist { font-size: max(0.23em, 10px); font-weight: 500; opacity: 0.8; }
+.progress { display: flex; align-items: center; gap: 0.12em; }
+.time { min-width: 2.4em; font-size: max(0.2em, 10px); font-weight: 600; font-variant-numeric: tabular-nums; opacity: 0.85; }
+/* Zone à saisir plus haute que le trait. Ses bords gauche et droit sont ceux du trait. */
+.timeline { flex: 1; padding: max(0.1em, 6px) 0; }
+.rail { position: relative; height: max(0.055em, 3px); border-radius: 1em; background: color-mix(in srgb, var(--text) 28%, transparent); }
+.played { width: calc(var(--at, 0) * 100%); height: 100%; border-radius: inherit; background: var(--accent); }
+.rail::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(var(--at, 0) * 100%);
+  width: max(0.16em, 9px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--text);
+  translate: -50% -50%;
+}
+.timeline:is(.hover, :hover) .rail { scale: 1 1.5; }
+.timeline:is(.hover, :hover) .rail::after { scale: 1.35 0.9; }
+
+.buttons { display: flex; justify-content: center; gap: 0.12em; }
+.buttons button {
+  width: max(0.68em, 18px);
+  aspect-ratio: 1;
+  padding: max(0.1em, 2px);
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+}
+.buttons button:is(.hover, :hover) { background: color-mix(in srgb, var(--text) 22%, transparent); }
+.buttons svg { display: block; width: 100%; height: 100%; }
+.buttons text { font: 700 8px "Segoe UI", sans-serif; text-anchor: middle; }
+.stage.paused .pause, .stage:not(.paused) .play { display: none; }
+
+/* Volume : le bouton ouvre une barre au-dessus de la barre d'action */
+[data-level="mute"] :is(.low, .high), [data-level="low"] .high, [data-action="volume"]:not([data-level="mute"]) .mute { display: none; }
+.volume-pop {
+  position: absolute;
+  right: 0.35em;
+  bottom: calc(100% + 0.2em);
+  width: 3.2em;
+  min-width: 90px;
+  padding: 0.12em 0.3em;
+  border-radius: 1em;
+  background: color-mix(in srgb, var(--shadow) 86%, transparent);
+  box-shadow: 0 0.1em 0.4em rgb(0 0 0 / 0.4), inset 0 0 0 1px color-mix(in srgb, var(--text) 20%, transparent);
+}
+.stage:not([data-open="volume"]) .volume-pop, .stage:not([data-open="menu"]) .menu, .stage:not([data-open="size"]) .sizes { display: none; }
+
+/* Visualiseur, derrière la pochette dont il dépasse */
+canvas {
+  position: absolute;
+  inset: calc(-1 * var(--margin));
+  width: calc(100% + 2 * var(--margin));
+  height: calc(100% + 2 * var(--margin));
+  color: var(--accent);
+  opacity: 0.75;
+}
+.visualizer { --clear: calc(var(--margin) + 0.1em); }
+
+/* Boutons du coin : animation, traduction, volet de paroles, plein écran */
+.corner { position: absolute; top: 0.22em; right: 0.22em; display: flex; gap: 0.12em; }
+.corner > button {
+  width: max(0.56em, 16px);
+  aspect-ratio: 1;
+  padding: max(0.11em, 3px);
+  border: 0;
+  font: inherit; /* sans cela, 1em vaut 13 px quelle que soit la taille de la pochette */
+  border-radius: 50%;
+  color: var(--text);
+  background: color-mix(in srgb, var(--shadow) 62%, transparent);
+  box-shadow: 0 0 0.25em color-mix(in srgb, var(--shadow) 70%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent);
+}
+.corner svg { display: block; width: 100%; height: 100%; }
+.corner button:is(.hover, :hover, [aria-pressed="true"]) { color: var(--shadow); background: var(--text); }
+.menu, .sizes, [data-note] .corner::after {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 0.12em);
+  right: 0;
+  padding: 0.12em;
+  border-radius: 0.28em;
+  background: color-mix(in srgb, var(--shadow) 90%, transparent);
+  box-shadow: 0 0.1em 0.4em rgb(0 0 0 / 0.4), inset 0 0 0 1px color-mix(in srgb, var(--text) 20%, transparent);
+}
+[data-note] .corner::after { content: attr(data-note); padding: 0.4em 0.8em; border-radius: 0.8em; font-size: max(0.25em, 11px); font-weight: 600; white-space: nowrap; }
+.sizes { display: flex; align-items: center; }
+.percent { min-width: 3.2em; font-size: max(0.25em, 11px); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sizes button { width: 1.6em; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; color: var(--text); background: none; font: inherit; font-size: max(0.32em, 14px); line-height: 1; }
+.menu button {
+  display: block;
+  width: 100%;
+  padding: 0.28em 0.8em;
+  border: 0;
+  border-radius: 0.6em;
+  color: var(--text);
+  background: none;
+  font: inherit;
+  font-size: max(0.25em, 11px);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* Volet de paroles à côté de la pochette */
+.panel {
+  position: absolute;
+  top: 0;
+  left: calc(100% + var(--clear, 0.25em));
+  width: 6.4em;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 0 solid transparent;
+  border-width: 0.3em 0.4em;
+  border-radius: 0.35em;
+  background: color-mix(in srgb, var(--shadow) 82%, transparent) border-box;
+  box-shadow: 0 0.2em 0.7em rgb(0 0 0 / 0.45);
+  text-align: left;
+  animation: panel 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+.panel-left > .panel { left: auto; right: calc(100% + var(--clear, 0.25em)); }
+@keyframes panel { from { opacity: 0; transform: translateX(-0.8em) scale(0.94); } }
+.scroll { position: relative; }
+.scroll p { margin: 0; padding: 0.22em 0; font-size: max(0.36em, 13px); line-height: 1.25; opacity: 0.6; text-wrap: wrap; }
+.scroll p.sung { opacity: 0.4; }
+.scroll p.now { color: var(--accent); opacity: 1; }
+.scroll p[data-action]:is(.hover, :hover) { opacity: 0.9; }
+.scroll small { display: block; font-size: max(0.56em, 10px); font-weight: 500; opacity: 0.8; }
+
+/* Passage sans paroles */
+.notes { display: none; justify-content: center; gap: 0.5em; font-size: 0.7em; line-height: 1.6; color: var(--accent); }
+.resting .notes { display: flex; }
+.resting .line:not(.ghost) { display: none; }
+
+/* Paroles avec la pochette */
+[data-display="cover"] .past p:not(:last-child) { display: none; }
+[data-lyrics="below"] > .slot {
+  position: absolute;
+  top: 100%;
+  left: calc(50% + var(--shift, 0px));
+  translate: -50%;
+  width: 12em;
+  height: var(--room);
+  padding-top: var(--clear, 0.35em);
+  box-sizing: border-box;
+}
+[data-lyrics="below"].up > .slot { top: auto; bottom: 100%; padding: 0 0 var(--clear, 0.35em); display: flex; flex-direction: column; justify-content: flex-end; }
+[data-lyrics="below"] .lyrics { font-size: 0.6em; }
+
+[data-lyrics="over"] .slot { flex: 1; min-height: 0; padding: 0.25em; display: grid; align-content: center; }
+[data-lyrics="over"] .lyrics {
+  --accent-over: color-mix(in srgb, var(--accent) 50%, var(--text));
+  min-width: 0;
+  font-size: 0.62em;
+}
+[data-lyrics="over"] .lyrics > * { --accent: var(--accent-over); }
+.veil {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--shadow) var(--amount, 65%), transparent);
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+[data-lyrics="over"].singing .veil { opacity: 1; }
+/* Flou posé sur l'image, calculé une fois. Un backdrop-filter serait recalculé à chaque mot. */
+[data-lyrics="over"] .cover { transition: filter 0.5s; }
+[data-lyrics="over"].singing .cover { filter: blur(0.07em); scale: 1.04; }
+[data-lyrics="over"] .bar { backdrop-filter: none; }

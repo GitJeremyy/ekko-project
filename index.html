@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>MyVerse</title>
+    <link rel="stylesheet" href="/src/stage.css" />
+    <link rel="stylesheet" href="/src/settings.css" />
+  </head>
+  <body>
+    <section class="preview" aria-label="Aperçu">
+      <div id="stage" class="stage off" aria-hidden="true" inert></div>
+      <div class="segments language" role="radiogroup" aria-label="Langue">
+        <label lang="fr"><input type="radio" form="form" name="language" value="fr" aria-label="Français" /><span>FR</span></label>
+        <label lang="en"><input type="radio" form="form" name="language" value="en" aria-label="English" /><span>EN</span></label>
+      </div>
+    </section>
+
+    <main>
+      <p id="error" role="alert" hidden></p>
+
+      <section>
+        <h2>Lecture en cours</h2>
+        <p id="track" class="track"></p>
+        <ul id="checks" class="checks" aria-live="polite"></ul>
+        <div class="row">
+          <span id="offset-label">Décalage du titre</span>
+          <div class="stepper" role="group" aria-labelledby="offset-label">
+            <button type="button" data-step="-100" aria-label="Retarder les paroles de 0,1 seconde">−</button>
+            <output id="offset">0,0 s</output>
+            <button type="button" data-step="100" aria-label="Avancer les paroles de 0,1 seconde">+</button>
+            <button type="button" id="offset-reset">Remettre à zéro</button>
+          </div>
+        </div>
+        <p class="hint">Appuie sur + si les paroles arrivent en retard.</p>
+      </section>
+
+      <form id="form">
+        <section>
+          <h2>Affichage</h2>
+          <label class="row">Afficher à l'écran <input type="checkbox" name="visible" /></label>
+          <fieldset>
+            <legend>Style</legend>
+            <div class="segments">
+              <label><input type="radio" name="display" value="lyrics" /><span>Paroles</span></label>
+              <label><input type="radio" name="display" value="cover" /><span>Pochette</span></label>
+              <label><input type="radio" name="display" value="clip" disabled /><span>Clip vidéo</span></label>
+            </div>
+          </fieldset>
+          <fieldset id="cover-lyrics">
+            <legend>Paroles avec la pochette</legend>
+            <div class="segments">
+              <label><input type="radio" name="coverLyrics" value="none" /><span>Aucune</span></label>
+              <label><input type="radio" name="coverLyrics" value="below" /><span>Dessous</span></label>
+              <label><input type="radio" name="coverLyrics" value="over" /><span>Dessus</span></label>
+            </div>
+          </fieldset>
+          <fieldset id="visualizer">
+            <legend>Visualiseur audio autour de la pochette</legend>
+            <div class="segments">
+              <label><input type="radio" name="visualizer" value="none" /><span>Aucun</span></label>
+              <label><input type="radio" name="visualizer" value="bars" /><span>Barres</span></label>
+              <label><input type="radio" name="visualizer" value="wave" /><span>Onde</span></label>
+              <label><input type="radio" name="visualizer" value="rings" /><span>Anneaux</span></label>
+              <label><input type="radio" name="visualizer" value="pulse" /><span>Pulsation</span></label>
+              <label><input type="radio" name="visualizer" value="glow" /><span>Halo</span></label>
+              <label><input type="radio" name="visualizer" value="particles" /><span>Particules</span></label>
+            </div>
+          </fieldset>
+          <label class="row" id="amplitude">Amplitude <input type="range" name="amplitude" min="20" max="200" step="10" /></label>
+          <fieldset>
+            <legend>Animation des paroles</legend>
+            <div class="segments">
+              <label><input type="radio" name="effect" value="none" /><span>Aucune</span></label>
+              <label><input type="radio" name="effect" value="karaoke" /><span>Karaoké</span></label>
+              <label><input type="radio" name="effect" value="drift" /><span>Dérive 3D</span></label>
+              <label><input type="radio" name="effect" value="wall" /><span>Grand mur</span></label>
+              <label><input type="radio" name="effect" value="focus" /><span>Mise au point</span></label>
+              <label><input type="radio" name="effect" value="messages" /><span>Messages</span></label>
+            </div>
+          </fieldset>
+          <label class="row" id="tilt"><span>Rotation <output id="tilt-value"></output></span> <input type="range" name="tilt" min="0" max="45" /></label>
+          <fieldset>
+            <legend>Langue de la traduction</legend>
+            <div class="segments">
+              <label lang="fr"><input type="radio" name="translateTo" value="fr" /><span>Français</span></label>
+              <label lang="en"><input type="radio" name="translateTo" value="en" /><span>English</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Position</legend>
+            <div class="segments">
+              <label><input type="radio" name="y" value="0" /><span>Haut</span></label>
+              <label><input type="radio" name="y" value="0.5" /><span>Centre</span></label>
+              <label><input type="radio" name="y" value="1" /><span>Bas</span></label>
+            </div>
+          </fieldset>
+          <p class="hint">Pour placer l'affichage où tu veux, fais-le glisser à la souris. Pour l'agrandir ou le réduire, tire sur un bord ou un coin. Un simple clic passe au travers.</p>
+          <fieldset id="screens"><legend>Écrans</legend></fieldset>
+        </section>
+
+        <section>
+          <h2>Texte et couleurs</h2>
+          <label class="row">Taille <input type="range" name="size" min="20" max="160" /></label>
+          <label class="row">Police <select name="font"></select></label>
+          <label class="row">Couleurs de la pochette <input type="checkbox" name="coverColors" /></label>
+          <div id="colors">
+            <label class="row">Texte <input type="color" name="textColor" /></label>
+            <label class="row">Mot chanté <input type="color" name="accentColor" /></label>
+            <label class="row">Ombre <input type="color" name="shadowColor" /></label>
+          </div>
+        </section>
+      </form>
+
+      <section>
+        <h2>Démarrage</h2>
+        <label class="row">Lancer MyVerse avec Windows <input type="checkbox" id="autostart" /></label>
+        <p class="hint">Fermer cette fenêtre laisse MyVerse actif près de l'horloge. Pour l'arrêter : clic droit sur son icône, puis Quitter.</p>
+      </section>
+    </main>
+    <script type="module" src="/src/settings.ts"></script>
+  </body>
+</html>

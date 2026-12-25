@@ -1,0 +1,44 @@
+html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; }
+#area { position: fixed; inset: 2vh 1.5vw; }
+/* Placé par overlay.ts */
+#stage {
+  position: absolute;
+  width: max-content;
+  max-width: 90%;
+}
+/* La pochette du plein écran prend le relais à cette même place, puis y revient en 0,48 s (`FLIGHT_MS`). */
+#stage.away { opacity: 0; transition: opacity 0.12s; }
+#stage.returning { transition: opacity 0.14s 0.3s; }
+#stage.grabbed::before {
+  content: "";
+  position: absolute;
+  inset: -0.4em;
+  border: 2px solid rgb(255 255 255 / 0.75);
+  border-radius: 0.5em;
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+/* `--x` et `--y` : côté tenu, de -1 à 1. */
+.grip {
+  position: absolute;
+  left: calc(50% + 50% * var(--x));
+  top: calc(50% + 50% * var(--y));
+  width: calc(100% - (100% - 12px) * var(--x) * var(--x));
+  height: calc(100% - (100% - 12px) * var(--y) * var(--y));
+  translate: calc(-50% - 50% * var(--x)) calc(-50% - 50% * var(--y));
+}
+.grip.angle { width: 20px; height: 20px; }
+/* Le pointeur appartient à la fenêtre du dessous : c'est le bord qui signale qu'on peut tirer. */
+.grip.hover::after {
+  content: "";
+  position: absolute;
+  left: calc(50% + 50% * var(--x));
+  top: calc(50% + 50% * var(--y));
+  width: calc(56px - 52px * var(--x) * var(--x));
+  height: calc(56px - 52px * var(--y) * var(--y));
+  translate: -50% -50%;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45);
+}
+.grip.angle.hover::after { width: 14px; height: 14px; border-radius: 50%; }
