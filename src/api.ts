@@ -6,11 +6,13 @@ import { readLyrics, type LyricsSource } from "./lyrics.ts";
 import type { Palette } from "./palette.ts";
 import type { Sound, Visualizer } from "./visualizer.ts";
 
-export type Effect = "none" | "karaoke" | "drift" | "wall" | "focus" | "messages";
+export type Effect = "karaoke" | "drift" | "wall" | "focus" | "messages";
 
 export interface Settings {
   language: Language;
   visible: boolean;
+  /** Tous les clics passent au travers de l'affichage, boutons compris. */
+  locked: boolean;
   display: "lyrics" | "cover";
   effect: Effect;
   /** Rotation de la dérive 3D, en degrés. */
@@ -57,6 +59,16 @@ export interface Now {
 
 /** Clé du décalage réglé à la main : le clip n'a pas le minutage de la version audio. */
 export const offsetKey = ({ track, clip }: Now) => track && (clip ? `${track.key}|clip` : track.key);
+
+/** Décalages une fois changé celui du titre en cours, ou `null` sans titre. Un décalage nul n'est pas gardé. */
+export function changeOffset(all: Settings["offsets"], now: Now, change: (ms: number) => number) {
+  const key = offsetKey(now);
+  if (!key) return null;
+  const { [key]: old = 0, ...offsets } = all;
+  const ms = change(old);
+  if (ms) offsets[key] = ms;
+  return offsets;
+}
 
 export interface Screen {
   name: string;

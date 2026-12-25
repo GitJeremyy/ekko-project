@@ -1,5 +1,5 @@
 import type { Now, Settings } from "./api.ts";
-import { t } from "./i18n.ts";
+import { offsetText, t } from "./i18n.ts";
 import { lineAt, type Line, type Lyrics } from "./lyrics.ts";
 import { veilFor, type Palette } from "./palette.ts";
 import { clamp, createStyle, Painted, textOf, type LyricStyle } from "./styles.ts";
@@ -20,7 +20,6 @@ const ACTIONS = [
 
 /** Choix du bouton des paroles. */
 const EFFECTS = [
-  ["none", "Aucune"],
   ["karaoke", "Karaoké"],
   ["drift", "Dérive 3D"],
   ["wall", "Grand mur"],
@@ -41,6 +40,7 @@ const ICONS = {
   size: icon(`<path d="m2.5 18 4-9.5 4 9.5M4 14.5h5M12.5 18 17 5.5 21.5 18M14.2 13.5h5.6"/>`),
   tint: icon(`<path d="M12 3.5c3.5 4 6 6.8 6 10a6 6 0 0 1-12 0c0-3.2 2.5-6 6-10z"/><path d="M12 16.5a3 3 0 0 0 3-3"/>`),
   visualizer: icon(`<path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/>`),
+  offset: icon(`<path d="M12 5v14M8.5 8.5 5 12l3.5 3.5M15.5 8.5 19 12l-3.5 3.5"/>`),
   volume: icon(`<path d="M4 9.5v5h3.5l4.5 4V5.5l-4.5 4z" fill="currentColor"/><path class="low" d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/><path class="high" d="M18 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="mute" d="m16 9.5 5 5m0-5-5 5"/>`),
 };
 
@@ -97,6 +97,8 @@ export class Stage {
   #tintButton = button("tint", ICONS.tint);
   /** Taille des paroles en plein écran, en pourcentage. */
   #percent = div("percent");
+  /** Décalage des paroles de ce titre. */
+  #delay = div("percent");
   #volumeButton = button("volume", ICONS.volume);
   #volume = slider("volume-rail");
   #popupTimer = 0;
@@ -184,7 +186,7 @@ export class Stage {
       const corner = this.#corner("leave", t("Quitter le plein écran"), effect);
       corner.prepend(button("size", ICONS.size, t("Taille des paroles")));
       corner.append(div("sizes", button("size:-10", "−", t("Réduire les paroles")), this.#percent, button("size:10", "+", t("Agrandir les paroles"))));
-      const scene = div("scene", slot, ...(effect === "none" ? [] : [this.#message]));
+      const scene = div("scene", slot, this.#message);
       if (large) {
         const back = t("Revenir à l'heure et aux paroles");
         this.#frame = button("cover", "", back);
@@ -209,7 +211,8 @@ export class Stage {
       const slot = div("slot", this.#text);
       const sheet = div("sheet", this.#bar());
       const corner = this.#corner("full", t("Plein écran"), place === "none" ? "none" : effect);
-      corner.prepend(this.#visualizerButton());
+      corner.prepend(this.#visualizerButton(), button("offset", ICONS.offset, t("Décalage du titre")));
+      corner.append(div("offsets", button("offset:-100", "−", t("Retarder les paroles de 0,1 seconde")), this.#delay, button("offset:100", "+", t("Avancer les paroles de 0,1 seconde"))));
       this.#root.append(div("art", this.#cover, this.#veil, sheet, corner), this.#panel);
       if (place === "over") sheet.prepend(slot);
       if (place === "below") this.#root.append(slot);
@@ -253,9 +256,11 @@ export class Stage {
 
   /** Court message sous les boutons du coin. */
   note(text: string) {
+    const corner = this.#root.querySelector<HTMLElement>(".corner");
+    if (!corner) return;
     clearTimeout(this.#noteTimer);
-    this.#root.dataset.note = text;
-    this.#noteTimer = window.setTimeout(() => delete this.#root.dataset.note, 5000);
+    corner.dataset.note = text;
+    this.#noteTimer = window.setTimeout(() => delete corner.dataset.note, 5000);
   }
 
   /** Une traduction par ligne, ou rien. */
@@ -288,13 +293,14 @@ export class Stage {
     this.#userScroll = -Infinity;
   }
 
-  /** Ouvre la barre de volume, le choix de l'animation ou la taille des paroles, qui se referment seuls ; `""` referme. */
-  popup(name: "" | "volume" | "menu" | "size") {
+  /** Ouvre la barre de volume, le choix de l'animation, la taille ou le décalage des paroles, qui se referment seuls ; `""` referme. */
+  popup(name: "" | "volume" | "menu" | "size" | "offset") {
+    this.#delay.textContent = offsetText(this.#offset());
     clearTimeout(this.#popupTimer);
     this.#root.dataset.open = name;
     if (name) this.#popupTimer = window.setTimeout(() => this.popup(""), 4000);
   }
-  toggle(name: "volume" | "menu" | "size") {
+  toggle(name: "volume" | "menu" | "size" | "offset") {
     this.popup(this.#root.dataset.open === name ? "" : name);
   }
 
@@ -415,9 +421,13 @@ export class Stage {
     return button("visualizer", ICONS.visualizer, t("Visualiseur audio autour de la pochette"));
   }
 
-  /** Boutons en haut à droite : animation, traduction et volet des paroles, puis `full` pour agrandir ou `leave` pour revenir. */
-  #corner(action: "full" | "leave", label: string, effect: Settings["effect"]) {
-    const menu = div("menu", ...EFFECTS.map(([name, text]) => {
+  /**
+   * Boutons en haut à droite : animation, traduction et volet des paroles, puis `full` pour agrandir ou `leave` pour revenir.
+   * `none` : aucune parole sur la pochette. Le plein écran, lui, en montre toujours.
+   */
+  #corner(action: "full" | "leave", label: string, effect: Settings["effect"] | "none") {
+    const choices = action === "full" ? [["none", "Aucune"] as const, ...EFFECTS] : EFFECTS;
+    const menu = div("menu", ...choices.map(([name, text]) => {
       const choice = button(`effect:${name}`, t(text), t(text));
       choice.setAttribute("aria-pressed", String(name === effect));
       return choice;

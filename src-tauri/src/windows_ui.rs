@@ -162,12 +162,11 @@ pub fn open_settings(app: &AppHandle) {
 fn menu_text(id: &str) -> (&'static str, &'static str) {
     match id {
         "visible" => ("Afficher à l'écran", "Show on screen"),
+        "locked" => ("Verrouiller (les clics passent au travers)", "Lock (clicks go through)"),
         "displays" => ("Affichage", "Display"),
         "display:lyrics" => ("Paroles", "Lyrics"),
         "display:cover" => ("Pochette", "Album cover"),
-        "clip" => ("Clip vidéo (indisponible)", "Music video (unavailable)"),
         "effects" => ("Animation", "Animation"),
-        "effect:none" => ("Aucune", "None"),
         "effect:karaoke" => ("Karaoké", "Karaoke"),
         "effect:drift" => ("Dérive 3D", "3D drift"),
         "effect:wall" => ("Grand mur", "Big wall"),
@@ -207,25 +206,26 @@ fn refresh_menu(items: Vec<MenuItemKind<Wry>>, settings: &Value) -> tauri::Resul
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     // Chaque choix porte l'identifiant « réglage:valeur ».
     let check = |id: &str| CheckMenuItem::with_id(app, id, "", true, false, None::<&str>);
-    let plain = |id: &str, enabled: bool| MenuItem::with_id(app, id, "", enabled, None::<&str>);
+    let plain = |id: &str| MenuItem::with_id(app, id, "", true, None::<&str>);
     let menu = Menu::with_items(
         app,
         &[
             &check("visible")?,
+            &check("locked")?,
             &Submenu::with_id_and_items(
                 app, "displays", "", true,
-                &[&check("display:lyrics")?, &check("display:cover")?, &plain("clip", false)?],
+                &[&check("display:lyrics")?, &check("display:cover")?],
             )?,
             &Submenu::with_id_and_items(
                 app, "effects", "", true,
                 &[
-                    &check("effect:none")?, &check("effect:karaoke")?, &check("effect:drift")?,
-                    &check("effect:wall")?, &check("effect:focus")?, &check("effect:messages")?,
+                    &check("effect:karaoke")?, &check("effect:drift")?, &check("effect:wall")?,
+                    &check("effect:focus")?, &check("effect:messages")?,
                 ],
             )?,
             &PredefinedMenuItem::separator(app)?,
-            &plain("settings", true)?,
-            &plain("quit", true)?,
+            &plain("settings")?,
+            &plain("quit")?,
         ],
     )?;
     refresh_menu(menu.items()?, &json!(&*app.state::<App>().settings.lock().unwrap()))?;
@@ -255,7 +255,10 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             thread::spawn(move || {
                 let patch = match id.split_once(':') {
                     Some((key, value)) => json!({ key: value }),
-                    None => json!({ "visible": !app.state::<App>().settings.lock().unwrap().visible }),
+                    None => {
+                        let settings = json!(&*app.state::<App>().settings.lock().unwrap());
+                        json!({ &id: settings[&id] != true })
+                    }
                 };
                 if let Err(e) = patch_settings(&app, patch) {
                     eprintln!("{e}");

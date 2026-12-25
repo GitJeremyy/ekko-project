@@ -136,7 +136,6 @@ legend { padding: 0 0 4px; font-size: 13px; color: var(--soft); }
 .segments span { display: block; padding: 5px 11px; border-radius: 14px; white-space: nowrap; }
 .segments label:hover span { background: var(--glass); }
 .segments :checked + span { background: var(--glass-strong) !important; box-shadow: var(--shine), 0 2px 8px rgb(0 0 0 / 0.25); font-weight: 600; }
-.segments :disabled + span { opacity: 0.4; background: none !important; }
 
 .stepper { display: flex; align-items: center; gap: 6px; }
 .stepper output { min-width: 4.2em; text-align: center; font-variant-numeric: tabular-nums; }

@@ -1,8 +1,10 @@
-import { follow, getVolume, lyricsCheck, offsetKey, palette, seek, setVolume, type Now, type Settings } from "./api.ts";
+import {
+  changeOffset, follow, getVolume, lyricsCheck, offsetKey, palette, seek, setVolume, updateSettings, type Now, type Settings,
+} from "./api.ts";
 import { Clock } from "./clock.ts";
 import { setLanguage, t } from "./i18n.ts";
 import { readLyrics, type Lyrics } from "./lyrics.ts";
-import { coverPalette, type Palette } from "./palette.ts";
+import { followCover, type Palette } from "./palette.ts";
 import { Stage } from "./stage.ts";
 import { textOf } from "./styles.ts";
 import { QuotaError, translateLines } from "./translate.ts";
@@ -17,9 +19,15 @@ export class Live {
   #away = false;
   #now: Now | null = null;
   #lyrics: Lyrics | null = null;
+  /** Ce dont dépendent les paroles affichées. */
+  #source = "";
   /** Paroles et langue de la traduction affichée ou demandée. */
   #translated: [Lyrics, string] | null = null;
   #colors: Palette | null = null;
+  #followCover = followCover((colors) => {
+    this.#colors = colors;
+    this.applyTheme();
+  });
   #clock = new Clock();
   /** Position montrée pendant que la barre de lecture est tenue, puis jusqu'à ce que Spotify l'ait suivie. */
   #scrub: number | null = null;
@@ -88,6 +96,17 @@ export class Live {
     seek(at).catch(console.error);
   }
 
+  /** Avance ou retarde les paroles de ce titre, et renvoie leur nouveau décalage. */
+  shiftOffset(by: number) {
+    const offsets = this.#now && changeOffset(this.settings.offsets, this.#now, (ms) => ms + by);
+    if (offsets) {
+      this.settings.offsets = offsets; // deux appuis rapides doivent s'additionner
+      this.stage.draw();
+      updateSettings({ offsets }).catch(console.error);
+    }
+    return this.#offset();
+  }
+
   setVolume(level: number) {
     this.volume = Math.min(1, Math.max(0, level));
     this.stage.setVolume(this.volume);
@@ -132,20 +151,17 @@ export class Live {
   }
 
   #show(value: Now) {
-    const { cover, track } = value;
-    const newCover = cover !== this.#now?.cover;
+    const { cover, track, status, lyrics, error } = value;
     this.#now = value;
-    this.#lyrics = readLyrics(value.lyrics);
-    this.stage.setLyrics(this.#lyrics, track ? lyricsCheck(value)[1] : t("Aucun morceau en cours"));
+    // Souvent, seule la pochette a changé : relues, les mêmes paroles rejoueraient la ligne en cours.
+    const source = JSON.stringify([track?.key, status, lyrics, error]);
+    if (source !== this.#source) {
+      this.#source = source;
+      this.#lyrics = readLyrics(lyrics);
+      this.stage.setLyrics(this.#lyrics, track ? lyricsCheck(value)[1] : t("Aucun morceau en cours"));
+    }
     this.stage.setTrack(track, cover);
     this.#translate();
-    if (!newCover) return;
-    const apply = (found: Palette | null) => {
-      if (this.#now?.cover !== cover) return; // pochette remplacée pendant le calcul
-      this.#colors = found;
-      this.applyTheme();
-    };
-    if (cover) coverPalette(cover).then(apply, () => apply(null));
-    else apply(null);
+    this.#followCover(cover);
   }
 }

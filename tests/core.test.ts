@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { changeOffset, type Now } from "../src/api.ts";
 import { Clock } from "../src/clock.ts";
 import { estimate, lineAt, parseLrc, readLyrics } from "../src/lyrics.ts";
 import { stretch } from "../src/resize.ts";
 import { rowsOf } from "../src/styles.ts";
 import { batches, QuotaError, readAnswer } from "../src/translate.ts";
 import { EN } from "../src/i18n.ts";
-import { edgeColor, extractPalette, veilAmount } from "../src/palette.ts";
+import { edgeColor, extractPalette, followCover, veilAmount } from "../src/palette.ts";
 import { outline } from "../src/visualizer.ts";
 
 const snap = (positionMs: number, updatedAt: number, playing = true, trackKey = "a") => ({
@@ -118,13 +119,37 @@ test("couleur du bord : moyenne du pourtour, sans l'intérieur", () => {
   assert.equal(edgeColor(image, 4), "rgb(30 60 10)");
 });
 
+test("d'un titre à l'autre, les couleurs restent jusqu'à la pochette suivante", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const shown: unknown[] = [];
+  const follow = followCover((colors) => shown.push(colors));
+  follow(null);
+  t.mock.timers.tick(3999);
+  assert.deepEqual(shown, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(shown, [null]); // ce titre n'a pas de pochette
+  follow("a"); // illisible ici, faute de navigateur : seul compte l'arrêt de l'attente
+  follow(null);
+  follow("b");
+  t.mock.timers.tick(9000);
+  assert.deepEqual(shown, [null]);
+});
+
+test("décalage : par titre, à part pour le clip, et rien de gardé à zéro", () => {
+  const now = { track: { key: "a" }, clip: false } as Now;
+  assert.deepEqual(changeOffset({ b: 5 }, now, (ms) => ms + 100), { b: 5, a: 100 });
+  assert.deepEqual(changeOffset({ b: 5, a: 100 }, now, (ms) => ms - 100), { b: 5 });
+  assert.deepEqual(changeOffset({ a: 100 }, { ...now, clip: true }, (ms) => ms - 100), { a: 100, "a|clip": -100 });
+  assert.equal(changeOffset({}, { ...now, track: null }, () => 100), null);
+});
+
 test("chaque texte français de l'interface a sa traduction", () => {
   const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
   const html = read("index.html").replace(/<title>.*<\/title>/, "");
   const texts = [
     ...[...html.matchAll(/>([^<>]+)</g)].map((m) => m[1].trim()),
     ...[...html.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]),
-    ...[...(read("src/settings.ts") + read("src/api.ts") + read("src/live.ts") + read("src/stage.ts")).matchAll(/\bt\("([^"]+)"\)/g)].map((m) => m[1]),
+    ...[...(read("src/settings.ts") + read("src/api.ts") + read("src/live.ts") + read("src/full.ts") + read("src/stage.ts")).matchAll(/\bt\("([^"]+)"\)/g)].map((m) => m[1]),
     ...[...read("src/stage.ts").matchAll(/^  \["\w+", "([^"]+)"/gm)].map((m) => m[1]),
   ].filter((s) => /\p{L}/u.test(s) && !["FR", "EN", "Français", "English", "0,0 s"].includes(s));
   assert.ok(texts.length > 50);

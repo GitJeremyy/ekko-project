@@ -13,10 +13,11 @@ export const EN: Record<string, string> = {
   "Appuie sur + si les paroles arrivent en retard.": "Press + if the lyrics come late.",
   "Affichage": "Display",
   "Afficher à l'écran": "Show on screen",
+  "Verrouiller l'affichage": "Lock the display",
+  "Verrouillé, il laisse passer tous les clics, même sur ses boutons.": "When locked, it lets every click through, even on its buttons.",
   "Style": "Style",
   "Paroles": "Lyrics",
   "Pochette": "Album cover",
-  "Clip vidéo": "Music video",
   "Paroles avec la pochette": "Lyrics with the cover",
   "Aucune": "None",
   "Dessous": "Below",
@@ -94,6 +95,8 @@ export const EN: Record<string, string> = {
 let language: Language = "fr";
 export const setLanguage = (value: Language) => (language = value);
 export const t = (french: string) => (language === "en" && EN[french]) || french;
+/** Décalage des paroles : « +0,1 s ». */
+export const offsetText = (ms: number) => `${ms > 0 ? "+" : ""}${(ms / 1000).toLocaleString(language, { minimumFractionDigits: 1 })} s`;
 
 /** Relève les textes français d'une page et renvoie la fonction qui les affiche dans la langue choisie. */
 export function translatable(root: HTMLElement) {

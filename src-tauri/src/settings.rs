@@ -7,6 +7,8 @@ use std::{collections::BTreeMap, fs, path::Path};
 pub struct Settings {
     pub language: Language,
     pub visible: bool,
+    /// Tous les clics passent au travers de l'affichage, boutons compris.
+    pub locked: bool,
     pub display: Display,
     pub effect: Effect,
     /// Rotation de la dérive 3D, en degrés.
@@ -51,8 +53,6 @@ pub enum Display {
 #[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Debug)]
 #[serde(rename_all = "camelCase")]
 pub enum Effect {
-    /// Aucune parole.
-    None,
     Karaoke,
     Drift,
     Wall,
@@ -122,6 +122,7 @@ impl Default for Settings {
         Self {
             language: Language::Fr,
             visible: true,
+            locked: false,
             display: Display::Lyrics,
             effect: Effect::Karaoke,
             tilt: 10,
@@ -170,13 +171,23 @@ impl Settings {
         if all.get("fullCover") == Some(&Value::Bool(true)) {
             all["fullView"] = "cover".into();
         }
+        // « Aucune » a été une animation : seul `coverLyrics` cache maintenant les paroles.
+        if all["effect"] == "none" {
+            all["effect"] = "karaoke".into();
+            all["coverLyrics"] = "none".into();
+        }
         serde_json::from_value(all)
     }
 
     /// Applique une modification partielle et refuse les valeurs invalides.
     pub fn patched(&self, patch: Value) -> Result<Self, String> {
         let mut all = serde_json::to_value(self).map_err(|e| e.to_string())?;
-        for (key, value) in patch.as_object().ok_or("objet attendu")? {
+        let patch = patch.as_object().ok_or("objet attendu")?;
+        // Choisir une animation montre les paroles, même si elles étaient absentes de la pochette.
+        if patch.contains_key("effect") && self.display == Display::Cover && self.cover_lyrics == CoverLyrics::None {
+            all["coverLyrics"] = "over".into();
+        }
+        for (key, value) in patch {
             all[key] = value.clone();
         }
         serde_json::from_value(all).map_err(|e| e.to_string())
@@ -208,6 +219,18 @@ mod tests {
     }
 
     #[test]
+    fn choosing_an_animation_shows_the_lyrics_on_the_cover() {
+        let cover = Settings { display: Display::Cover, ..Default::default() };
+        let chosen = |s: &Settings, patch| s.patched(patch).unwrap().cover_lyrics;
+        assert_eq!(chosen(&cover, json!({ "effect": "wall" })), CoverLyrics::Over);
+        assert_eq!(chosen(&cover, json!({ "effect": "wall", "coverLyrics": "none" })), CoverLyrics::None);
+        assert_eq!(chosen(&cover, json!({ "size": 50 })), CoverLyrics::None);
+        assert_eq!(chosen(&Settings::default(), json!({ "effect": "wall" })), CoverLyrics::None);
+        let below = Settings { cover_lyrics: CoverLyrics::Below, ..cover };
+        assert_eq!(chosen(&below, json!({ "effect": "wall" })), CoverLyrics::Below);
+    }
+
+    #[test]
     fn settings_from_older_versions_still_load() {
         let first = Settings::parse(br#"{ "style": "clip", "position": "center", "size": 36 }"#).unwrap();
         assert_eq!((first.size, first.display), (36, Display::Lyrics));
@@ -215,6 +238,8 @@ mod tests {
         assert_eq!((second.display, second.cover_lyrics), (Display::Cover, CoverLyrics::Below));
         let third = Settings::parse(br#"{ "coverLyrics": "over", "visualizer": true }"#).unwrap();
         assert_eq!((third.cover_lyrics, third.visualizer), (CoverLyrics::Over, Visualizer::Bars));
+        let silent = Settings::parse(br#"{ "effect": "none", "coverLyrics": "below", "size": 36 }"#).unwrap();
+        assert_eq!((silent.effect, silent.cover_lyrics, silent.size), (Effect::Karaoke, CoverLyrics::None, 36));
         assert_eq!(Settings::parse(br#"{ "fullCover": true }"#).unwrap().full_view, FullView::Cover);
         assert_eq!(Settings::parse(br#"{ "fullView": "lyrics" }"#).unwrap().full_view, FullView::Clock);
     }

@@ -86,10 +86,13 @@ function press(action: string) {
   if (action === "visualizer") updateSettings({ visualizer: nextVisualizer(live.settings.visualizer) }).catch(console.error);
   if (action === "effects") live.stage.toggle("menu");
   if (action.startsWith("effect:")) {
-    const effect = action.slice(7) as Settings["effect"];
-    // Choisir une animation montre les paroles, même si elles étaient absentes de la pochette.
-    const hidden = effect !== "none" && live.settings.coverLyrics === "none";
-    updateSettings({ effect, ...(hidden && { coverLyrics: "over" }) }).catch(console.error);
+    const effect = action.slice(7) as Settings["effect"] | "none";
+    updateSettings(effect === "none" ? { coverLyrics: "none" } : { effect }).catch(console.error);
+  }
+  if (action === "offset") live.stage.toggle("offset");
+  if (action.startsWith("offset:")) {
+    live.shiftOffset(Number(action.slice(7)));
+    live.stage.popup("offset");
   }
   if (action.startsWith("line:")) live.seekLine(Number(action.slice(5)));
   if (action === "translate") updateSettings({ translate: !live.settings.translate }).catch(console.error);
@@ -151,7 +154,7 @@ setInterval(async () => {
     buttons.push(["lines", rect(panel)]);
   }
   // Entre deux boutons, un clic mal visé ne doit pas atteindre la fenêtre du dessous.
-  for (const bar of root.querySelectorAll(".bar, .volume-pop, .menu")) buttons.push(["", rect(bar)]);
+  for (const bar of root.querySelectorAll(".bar, .volume-pop, .menu, .offsets")) buttons.push(["", rect(bar)]);
   const key = JSON.stringify([area, buttons]);
   if (busy || dragging || key === sent) return;
   busy = true;

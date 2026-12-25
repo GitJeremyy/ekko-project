@@ -1,6 +1,7 @@
 import {
   closeFullScreen, control, leaveFullScreen, onSound, seek, showFullScreen, updateSettings, type Settings,
 } from "./api.ts";
+import { offsetText, t } from "./i18n.ts";
 import { Live } from "./live.ts";
 import { nextVisualizer } from "./visualizer.ts";
 
@@ -55,7 +56,10 @@ function act(action: string) {
     live.stage.popup("size");
     return updateSettings({ fullSize: Math.min(160, Math.max(60, live.settings.fullSize + Number(action.slice(5)))) });
   }
-  if (action.startsWith("effect:")) return updateSettings({ effect: action.slice(7) as Settings["effect"] });
+  if (action.startsWith("effect:")) {
+    // Sans `coverLyrics`, ce choix ferait aussi apparaître les paroles sur le widget.
+    return updateSettings({ effect: action.slice(7) as Settings["effect"], coverLyrics: live.settings.coverLyrics });
+  }
   if (action.startsWith("line:")) return live.seekLine(Number(action.slice(5)));
   if (action === "translate") return updateSettings({ translate: !live.settings.translate });
   if (action === "backdrop") return updateSettings({ fullBackdrop: !live.settings.fullBackdrop });
@@ -148,7 +152,11 @@ root.addEventListener("pointerup", (e) => {
 });
 root.addEventListener("pointercancel", () => (held = null));
 
+const shift = (by: number) => live.stage.note(`${t("Décalage du titre")} ${offsetText(live.shiftOffset(by))}`);
 const KEYS: Record<string, () => unknown> = {
+  "+": () => shift(100),
+  "=": () => shift(100), // la même touche, sans Maj
+  "-": () => shift(-100),
   Escape: () => run("leave"),
   F11: () => run("leave"),
   " ": () => run("toggle"),

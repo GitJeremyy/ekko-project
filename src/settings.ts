@@ -1,10 +1,10 @@
 import {
-  diagnose, follow, getAutostart, listScreens, lyricsCheck, offsetKey, onSound, palette, setAutostart, updateSettings,
+  changeOffset, diagnose, follow, getAutostart, listScreens, lyricsCheck, offsetKey, onSound, palette, setAutostart, updateSettings,
   type Now, type Screen, type Settings,
 } from "./api.ts";
-import { setLanguage, t, translatable } from "./i18n.ts";
+import { offsetText, setLanguage, t, translatable } from "./i18n.ts";
 import { estimate, type Lyrics } from "./lyrics.ts";
-import { coverPalette, type Palette } from "./palette.ts";
+import { followCover, type Palette } from "./palette.ts";
 import { Stage } from "./stage.ts";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -61,7 +61,7 @@ function showLanguage() {
 
 function showSettings() {
   showLanguage();
-  for (const name of ["visible", "coverColors"] as const) (field(name) as HTMLInputElement).checked = settings[name];
+  for (const name of ["visible", "locked", "coverColors"] as const) (field(name) as HTMLInputElement).checked = settings[name];
   for (const name of ["language", "display", "effect", "coverLyrics", "visualizer", "translateTo"] as const) field(name).value = settings[name];
   // Aucune case cochée si les paroles ont été placées à la main.
   field("y").value = settings.place.x === 0.5 ? String(settings.place.y) : "";
@@ -86,17 +86,13 @@ function showSettings() {
 
 function showOffset() {
   const key = now && offsetKey(now);
-  const ms = (key && settings?.offsets[key]) || 0;
-  $("offset").textContent = `${ms > 0 ? "+" : ""}${(ms / 1000).toLocaleString(settings?.language, { minimumFractionDigits: 1 })} s`;
+  $("offset").textContent = offsetText((key && settings?.offsets[key]) || 0);
   for (const b of document.querySelectorAll<HTMLButtonElement>(".stepper button")) b.disabled = !key;
 }
 
 function setOffset(change: (ms: number) => number) {
-  const key = offsetKey(now);
-  if (!key) return;
-  const { [key]: old = 0, ...offsets } = settings.offsets;
-  const ms = change(old);
-  if (ms) offsets[key] = ms;
+  const offsets = changeOffset(settings.offsets, now, change);
+  if (!offsets) return;
   settings.offsets = offsets; // deux clics rapides doivent s'additionner
   showOffset();
   save({ offsets });
@@ -185,6 +181,12 @@ function showNow() {
   showChecks().catch(showError);
 }
 
+const showColors = followCover((found) => {
+  colors = found;
+  document.body.style.setProperty("--cover", now.cover ? `url("${now.cover}")` : "none");
+  showSettings();
+});
+
 follow({
   settings(value) {
     settings = value;
@@ -194,13 +196,7 @@ follow({
     now = value;
     showNow();
     stage.setTrack(now.track, now.cover);
-    document.body.style.setProperty("--cover", now.cover ? `url("${now.cover}")` : "none");
-    const { cover } = now;
-    (cover ? coverPalette(cover).catch(() => null) : Promise.resolve(null)).then((found) => {
-      if (now.cover !== cover) return;
-      colors = found;
-      showSettings();
-    });
+    showColors(now.cover);
   },
   snapshot() {},
 }).then(animatePreview, showError);

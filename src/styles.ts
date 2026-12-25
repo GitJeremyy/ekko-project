@@ -414,8 +414,8 @@ class Messages extends Words {
   }
 }
 
-const EFFECTS: Record<Exclude<Effect, "none">, new () => LyricStyle> = {
+const EFFECTS: Record<Effect, new () => LyricStyle> = {
   karaoke: Karaoke, drift: Drift, wall: Wall, focus: Focus, messages: Messages,
 };
 
-export const createStyle = (effect: Effect): LyricStyle | null => (effect === "none" ? null : new EFFECTS[effect]());
+export const createStyle = (effect: Effect): LyricStyle => new EFFECTS[effect]();

@@ -213,6 +213,7 @@ pub fn patch_settings(app: &AppHandle, patch: Value) -> Result<(), String> {
     let state = app.state::<App>();
     let mut settings = state.settings.lock().unwrap();
     *settings = settings.patched(patch)?;
+    drag::set_locked(settings.locked);
     let _ = app.emit("settings", &*settings);
     let _ = state.refresh_windows.lock().unwrap().send(());
     settings.save(&state.settings_file)
@@ -354,8 +355,10 @@ fn main() {
         .setup(|app| {
             let settings_file = app.path().app_config_dir()?.join("settings.json");
             let (refresh, refreshed) = channel();
+            let settings = Settings::load(&settings_file);
+            drag::set_locked(settings.locked);
             app.manage(App {
-                settings: Mutex::new(Settings::load(&settings_file)),
+                settings: Mutex::new(settings),
                 settings_file,
                 now: Mutex::default(),
                 snapshot: Mutex::default(),

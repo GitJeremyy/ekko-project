@@ -39,12 +39,13 @@
         <section>
           <h2>Affichage</h2>
           <label class="row">Afficher à l'écran <input type="checkbox" name="visible" /></label>
+          <label class="row">Verrouiller l'affichage <input type="checkbox" name="locked" aria-describedby="locked-hint" /></label>
+          <p class="hint" id="locked-hint">Verrouillé, il laisse passer tous les clics, même sur ses boutons.</p>
           <fieldset>
             <legend>Style</legend>
             <div class="segments">
               <label><input type="radio" name="display" value="lyrics" /><span>Paroles</span></label>
               <label><input type="radio" name="display" value="cover" /><span>Pochette</span></label>
-              <label><input type="radio" name="display" value="clip" disabled /><span>Clip vidéo</span></label>
             </div>
           </fieldset>
           <fieldset id="cover-lyrics">
@@ -71,7 +72,6 @@
           <fieldset>
             <legend>Animation des paroles</legend>
             <div class="segments">
-              <label><input type="radio" name="effect" value="none" /><span>Aucune</span></label>
               <label><input type="radio" name="effect" value="karaoke" /><span>Karaoké</span></label>
               <label><input type="radio" name="effect" value="drift" /><span>Dérive 3D</span></label>
               <label><input type="radio" name="effect" value="wall" /><span>Grand mur</span></label>

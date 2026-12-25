@@ -9,7 +9,10 @@ use serde_json::json;
 use std::{
     cell::RefCell,
     collections::HashMap,
-    sync::{Mutex, OnceLock},
+    sync::{
+        atomic::{AtomicBool, Ordering::Relaxed},
+        Mutex, OnceLock,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -50,6 +53,13 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 type Zones = (Area, Vec<(String, Area)>);
 static AREAS: Mutex<Option<HashMap<String, Zones>>> = Mutex::new(None);
 
+/// Affichage verrouillé : il ne reçoit plus rien. Copie du réglage, dont le verrou ferait attendre le crochet.
+static LOCKED: AtomicBool = AtomicBool::new(false);
+
+pub fn set_locked(locked: bool) {
+    LOCKED.store(locked, Relaxed);
+}
+
 /// Zones occupées par une fenêtre, ou `None` si elle n'affiche rien.
 pub fn set_area(label: &str, area: Option<Zones>) {
     let mut areas = AREAS.lock().unwrap();
@@ -62,6 +72,9 @@ pub fn set_area(label: &str, area: Option<Zones>) {
 
 /// Fenêtre située sous ce point et, s'il y en a un, bouton visé.
 fn target_at((x, y): Point) -> Option<(String, Option<(String, Area)>)> {
+    if LOCKED.load(Relaxed) {
+        return None;
+    }
     let hidden = APP.get().and_then(|app| app.state::<App>().full_screen.lock().unwrap().clone());
     let areas = AREAS.lock().unwrap();
     let hit = |a: &Area| x >= a[0] && x < a[2] && y >= a[1] && y < a[3];
@@ -407,6 +420,10 @@ mod tests {
         assert_eq!(press((50, 90)), (None, Some("next".into())));
         assert_eq!(press((10, 10)), (None, None));
         assert!(!wheel((50, 90), 120)); // hors du volet, la molette reste à la fenêtre du dessous
+        // Verrouillé, même un bouton laisse passer.
+        set_locked(true);
+        assert_eq!(decide(Input::Down((50, 90))).action, Action::Pass);
+        set_locked(false);
         set_area("test", None);
     }
 

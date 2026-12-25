@@ -51,6 +51,27 @@ async function draw(url: string) {
 export const coverPalette = async (url: string) =>
   extractPalette((await draw(url)).getImageData(0, 0, SIDE, SIDE).data);
 
+/** Attente d'une pochette avant de conclure que le titre n'en a pas : celle de Spotify arrive en 2,5 s au plus. */
+const COVER_WAIT_MS = 4000;
+/**
+ * Donne à `show` les couleurs de chaque pochette, ou `null` sans elle.
+ * D'un titre à l'autre, la pochette manque un instant : les couleurs d'avant restent.
+ */
+export function followCover(show: (colors: Palette | null) => void) {
+  let current: string | null | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return (cover: string | null) => {
+    if (cover === current) return;
+    current = cover;
+    clearTimeout(timer);
+    const apply = (found: Palette | null) => {
+      if (current === cover) show(found); // sinon, pochette remplacée pendant le calcul
+    };
+    if (cover) coverPalette(cover).then(apply, () => apply(null));
+    else timer = setTimeout(apply, COVER_WAIT_MS, null);
+  };
+}
+
 const BLOCK = 8;
 /** Écart de luminosité encore permis entre le fond des paroles et la couleur d'ombre. */
 const MAX_GAP = 0.26;

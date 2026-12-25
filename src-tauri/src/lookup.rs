@@ -67,14 +67,20 @@ fn cached(dir: &Path, kind: &str, track: &Track, variant: impl Hash, fetch: impl
 }
 
 /// Ces mentions changent l'enregistrement, donc le minutage : on les garde.
-const KEEP: [&str; 5] = ["live", "acoustic", "remix", "sped up", "slowed"];
+const KEEP: [&str; 6] = ["live", "acoustic", "remix", "remixed", "sped up", "slowed"];
+
+/// Cherche ces mentions en mots entiers : « Oliver » n'est pas « live ».
+fn other_recording(s: &str) -> bool {
+    let words = s.to_lowercase().split(|c: char| !c.is_alphanumeric()).collect::<Vec<_>>().join(" ");
+    KEEP.iter().any(|k| format!(" {words} ").contains(&format!(" {k} ")))
+}
 
 /// Retire « feat. », « Remastered » et autres suffixes d'édition.
 pub fn clean_title(title: &str) -> String {
     const NOISE: [&str; 10] = [
         "feat", "ft.", "with ", "remaster", "edition", "version", "deluxe", "mono", "stereo", "from ",
     ];
-    strip(title, |s| NOISE.iter().any(|n| s.contains(n)) && !KEEP.iter().any(|k| s.contains(k)))
+    strip(title, |s| NOISE.iter().any(|n| s.contains(n)) && !other_recording(s))
 }
 
 /// Retire du titre les parenthèses et la fin « - … » que `noisy` désigne, en minuscules.
@@ -116,7 +122,7 @@ fn short_title(track: &Track) -> String {
     let artist = norm(track.artist.split(", ").next().unwrap_or_default());
     let Some(start) = title.rfind(" (").filter(|_| title.ends_with(')') && !artist.is_empty()) else { return title };
     let end = title[start..].to_lowercase();
-    if norm(&end).contains(&artist) && !KEEP.iter().any(|k| end.contains(k)) { title[..start].to_string() } else { title }
+    if norm(&end).contains(&artist) && !other_recording(&end) { title[..start].to_string() } else { title }
 }
 
 fn is_title_of(found: &Value, track: &Track) -> bool {
@@ -189,8 +195,8 @@ fn pick_among(results: &[Value], track: &Track, max_gap: f64, is_it: fn(&Value, 
 
 fn fetch_lyrics(track: &Track, clip: bool) -> Res<Value> {
     let title = short_title(track);
+    let artist = track.artist.split(", ").next().unwrap_or_default();
     if clip {
-        let artist = track.artist.split(", ").next().unwrap_or_default();
         let found = get_json("https://lrclib.net/api/search", &[("q", &format!("{artist} {title} video"))])?;
         let results = found.as_array().map(Vec::as_slice).unwrap_or_default();
         // Les copies du clip en ligne ont souvent une ou deux secondes de générique en plus.
@@ -212,11 +218,14 @@ fn fetch_lyrics(track: &Track, clip: bool) -> Res<Value> {
     let mut results = vec![exact];
     // La fiche exacte n'a pas toujours le minutage par mot, alors qu'une fiche jumelle peut l'avoir.
     if results[0]["hasWordSync"] != true {
-        let found = get_json(
-            "https://lrclib.net/api/search",
-            &[("artist_name", &track.artist), ("track_name", &title)],
-        )?;
-        results.extend(found.as_array().cloned().unwrap_or_default());
+        // Beaucoup de fiches ne nomment que le premier artiste : LRCLIB ne les trouve pas avec tous les autres.
+        for name in [track.artist.as_str(), artist] {
+            let found = get_json("https://lrclib.net/api/search", &[("artist_name", name), ("track_name", &title)])?;
+            results.extend(found.as_array().cloned().unwrap_or_default());
+            if name == artist || pick(&results, track).is_some_and(|l| l.kind != "plain") {
+                break;
+            }
+        }
     }
     serde_json::to_value(pick(&results, track)).map_err(|e| e.to_string())
 }
@@ -324,6 +333,8 @@ mod tests {
         assert_eq!(clean_title("Song (feat. B) - 2011 Remaster"), "Song");
         assert_eq!(clean_title("Song (Live) [Deluxe Edition]"), "Song (Live)");
         assert_eq!(clean_title("Song - Live Version"), "Song - Live Version");
+        assert_eq!(clean_title("Song (Remixed Version)"), "Song (Remixed Version)");
+        assert_eq!(clean_title("Song (feat. Oliver Tree)"), "Song");
         assert_eq!(clean_title("(I Can't Get No) Satisfaction"), "(I Can't Get No) Satisfaction");
         assert_eq!(clean_title("Été (feat. É"), "Été (feat. É");
         assert_eq!(clean_title("(From Zero)"), "(From Zero)");
@@ -416,6 +427,22 @@ mod tests {
         // Vue du clip sans bandes noires : rien ne la distingue, sauf qu'elle n'est la pochette de personne.
         let view = shown((0..768).map(|i| (i % 256) as u8).collect());
         assert_eq!(recognize(&dir, &clip, Some(&view)).unwrap(), seen(true));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    #[ignore = "réseau : cargo test -- --ignored"]
+    fn lyrics_filed_under_the_first_artist_are_found() {
+        let dir = std::env::temp_dir().join("myverse-test-artists");
+        let _ = std::fs::remove_dir_all(&dir);
+        let track = Track {
+            title: "Creepin' (with The Weeknd & 21 Savage)".into(),
+            artist: "Metro Boomin, The Weeknd, 21 Savage".into(),
+            album: "HEROES & VILLAINS".into(),
+            duration_ms: 221_520,
+            ..track()
+        };
+        assert_eq!(lyrics(&dir, &track, false).unwrap().unwrap().kind, "synced");
         std::fs::remove_dir_all(dir).unwrap();
     }
 
