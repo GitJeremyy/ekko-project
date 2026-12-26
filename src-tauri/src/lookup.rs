@@ -6,6 +6,7 @@ use std::{
     fs,
     hash::{DefaultHasher, Hash, Hasher},
     path::Path,
+    sync::LazyLock,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
@@ -26,7 +27,8 @@ pub struct Lyrics {
     pub lyricsfile: Option<String>,
 }
 
-fn agent() -> ureq::Agent {
+/// Partagé : les connexions ouvertes resservent, au lieu d'en négocier une par pochette comparée.
+static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
     // Chiffrement et certificats de Windows.
     let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
     ureq::Agent::config_builder()
@@ -35,11 +37,11 @@ fn agent() -> ureq::Agent {
         .tls_config(tls)
         .build()
         .into()
-}
+});
 
 /// `Ok(Null)` si la ressource n'existe pas, `Err` si le réseau ou le service échoue.
 fn get_json(url: &str, query: &[(&str, &str)]) -> Res<Value> {
-    match agent().get(url).query_pairs(query.iter().copied()).call() {
+    match AGENT.get(url).query_pairs(query.iter().copied()).call() {
         Ok(mut res) => res.body_mut().read_json().map_err(|e| e.to_string()),
         Err(ureq::Error::StatusCode(404)) => Ok(Value::Null),
         Err(e) => Err(e.to_string()),
@@ -262,7 +264,7 @@ fn pick_covers(results: &[Value], track: &Track) -> Vec<String> {
 }
 
 fn download(url: &str) -> Res<Vec<u8>> {
-    let mut image = agent().get(url).call().map_err(|e| e.to_string())?;
+    let mut image = AGENT.get(url).call().map_err(|e| e.to_string())?;
     image.body_mut().read_to_vec().map_err(|e| e.to_string())
 }
 

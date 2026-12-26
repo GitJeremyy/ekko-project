@@ -303,7 +303,7 @@ async fn list_screens(app: AppHandle) -> Result<Vec<Value>, String> {
     let screens = app.available_monitors().map_err(|e| e.to_string())?;
     Ok(screens
         .iter()
-        .map(|m| json!({ "name": m.name(), "width": m.size().width, "height": m.size().height }))
+        .map(|m| json!({ "id": windows_ui::screen_id(m.name().map_or("", |n| n)), "width": m.size().width, "height": m.size().height }))
         .collect())
 }
 

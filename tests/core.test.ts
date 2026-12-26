@@ -6,7 +6,7 @@ import { Clock } from "../src/clock.ts";
 import { estimate, lineAt, parseLrc, readLyrics } from "../src/lyrics.ts";
 import { stretch } from "../src/resize.ts";
 import { rowsOf } from "../src/styles.ts";
-import { batches, QuotaError, readAnswer } from "../src/translate.ts";
+import { batches, QuotaError, readAnswer, savedLines, translateLines } from "../src/translate.ts";
 import { EN } from "../src/i18n.ts";
 import { edgeColor, extractPalette, followCover, veilAmount } from "../src/palette.ts";
 import { outline } from "../src/visualizer.ts";
@@ -177,11 +177,38 @@ test("traduction : refrains envoyés une fois, groupes assez courts, jamais de d
   const long = "é".repeat(200);
   assert.deepEqual(batches(["Oh my ", "", "Oh my", "♪", "Home", long, `${long}a`]), [["Oh my", "Home", long], [`${long}a`]]);
   const answer = (translatedText: string, responseStatus: number | string = 200) => ({ responseStatus, responseData: { translatedText } });
-  assert.deepEqual(readAnswer(answer("J&#39;arrive\nMaison"), 2), ["J'arrive", "Maison"]);
-  assert.deepEqual(readAnswer(answer("Une seule"), 2), []);
-  assert.deepEqual(readAnswer(answer("PLEASE SELECT TWO DISTINCT LANGUAGES", "403"), 2), []);
-  assert.throws(() => readAnswer(answer("MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY"), 1), QuotaError);
-  assert.throws(() => readAnswer(answer("INVALID", 500), 1));
+  assert.deepEqual(readAnswer(answer("J&#39;arrive\nMaison"), ["I'm coming", "Home"]), ["J'arrive", "Maison"]);
+  assert.equal(readAnswer(answer("Une seule"), ["One", "Two"]), null);
+  assert.deepEqual(readAnswer(answer("Une\nseule"), ["One"]), ["Une seule"]);
+  assert.deepEqual(readAnswer(answer("PLEASE SELECT TWO DISTINCT LANGUAGES", "403"), ["Un", "Deux"]), ["Un", "Deux"]);
+  assert.throws(() => readAnswer(answer("MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY"), ["One"]), QuotaError);
+  assert.throws(() => readAnswer(answer("INVALID", 500), ["One"]));
+});
+
+test("traduction : gardée malgré un échec, jamais redemandée, même par deux fenêtres à la fois", async (t) => {
+  const store = new Map<string, string>();
+  const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
+  t.after(() => Reflect.deleteProperty(globalThis, "localStorage"));
+  const asked: string[][] = [];
+  let left = 1;
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    const lines = new URL(url).searchParams.get("q")!.split("\n");
+    if (!left--) return { status: 429 };
+    asked.push(lines);
+    const translatedText = lines.length === 2 && lines[1] === "fused" ? "tout" : lines.map((l) => l.toUpperCase()).join("\n");
+    return { status: 200, json: async () => ({ responseStatus: 200, responseData: { translatedText } }) };
+  });
+  const [a, b] = ["a".repeat(300), "b".repeat(300)];
+  const song = [a, "", b, a];
+  await assert.rejects(translateLines(song, "fr"), QuotaError);
+  assert.deepEqual(savedLines(song, "fr"), [a.toUpperCase(), "", "", a.toUpperCase()]);
+  left = 99;
+  const done = [a.toUpperCase(), "", b.toUpperCase(), a.toUpperCase()];
+  assert.deepEqual(await Promise.all([translateLines(song, "fr"), translateLines(song, "fr")]), [done, done]);
+  assert.deepEqual(asked, [[a], [b]]);
+  // Deux lignes rendues en une seule : redemandées une à une.
+  assert.deepEqual(await translateLines(["one", "fused"], "fr"), ["ONE", "FUSED"]);
 });
 
 test("contour du visualiseur : fermé, continu, dirigé vers l'extérieur", () => {

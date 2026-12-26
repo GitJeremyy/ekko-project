@@ -7,7 +7,7 @@ import { readLyrics, type Lyrics } from "./lyrics.ts";
 import { followCover, type Palette } from "./palette.ts";
 import { Stage } from "./stage.ts";
 import { textOf } from "./styles.ts";
-import { QuotaError, translateLines } from "./translate.ts";
+import { QuotaError, savedLines, translateLines } from "./translate.ts";
 
 /** Affichage qui suit le morceau en cours. Partagé par l'overlay et le plein écran. */
 export class Live {
@@ -51,7 +51,7 @@ export class Live {
       snapshot: (value) => {
         this.#clock.onSnapshot(value);
         // Relâchée, la barre rend la main dès que Spotify annonce une position proche de celle visée.
-        if (this.#scrubEnd && this.#scrub !== null && Math.abs(this.#clock.position() - this.#scrub) < 1500) this.#endScrub();
+        if (this.#scrubEnd && this.#scrub !== null && Math.abs(this.#clock.position() - this.#scrub) < 1500) this.releaseScrub();
         this.stage.setPlaying(this.#clock.playing && !this.#away);
         this.stage.draw();
       },
@@ -79,10 +79,14 @@ export class Live {
     clearTimeout(this.#scrubEnd);
     this.#scrubEnd = 0;
     // Filet de sécurité : Spotify peut refuser le saut, pendant une publicité par exemple.
-    if (end) this.#scrubEnd = window.setTimeout(() => {
-      this.#endScrub();
-      this.stage.draw();
-    }, 1500);
+    if (end) this.#scrubEnd = window.setTimeout(() => this.releaseScrub(), 1500);
+  }
+
+  /** La barre suit de nouveau la musique. */
+  releaseScrub() {
+    clearTimeout(this.#scrubEnd);
+    [this.#scrub, this.#scrubEnd] = [null, 0];
+    this.stage.draw();
   }
 
   /** Va au début de cette ligne. */
@@ -134,20 +138,17 @@ export class Live {
     this.#translated = wanted;
     this.stage.setTranslation(null);
     if (!wanted) return;
-    translateLines(wanted[0].lines.map(textOf), wanted[1]).then(
+    const lines = wanted[0].lines.map(textOf);
+    translateLines(lines, wanted[1]).then(
       (texts) => this.#translated === wanted && this.stage.setTranslation(texts),
       (e) => {
         console.error(e);
         if (this.#translated !== wanted) return;
-        this.#translated = null; // nouvel essai au prochain réglage ou morceau
+        // Ce qui a été traduit avant l'échec. Nouvel essai au prochain morceau, ou en rallumant la traduction.
+        this.stage.setTranslation(savedLines(lines, wanted[1]));
         this.stage.note(e instanceof QuotaError ? t("Traductions gratuites épuisées pour aujourd'hui") : t("Traduction indisponible"));
       },
     );
-  }
-
-  #endScrub() {
-    clearTimeout(this.#scrubEnd);
-    [this.#scrub, this.#scrubEnd] = [null, 0];
   }
 
   #show(value: Now) {

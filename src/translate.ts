@@ -17,42 +17,53 @@ export function batches(lines: string[]) {
 
 export class QuotaError extends Error {}
 
-/** Traductions d'un groupe, dans l'ordre ; aucune si le texte est déjà dans la bonne langue. */
-export function readAnswer(answer: { responseStatus: number | string; responseData: { translatedText: string } }, count: number) {
+/** Traductions d'un groupe, une par ligne et jamais vides, ou `null` si le service a fusionné des lignes. */
+export function readAnswer(answer: { responseStatus: number | string; responseData: { translatedText: string } }, group: string[]) {
   const { translatedText } = answer.responseData;
-  if (/DISTINCT LANGUAGES/i.test(translatedText)) return [];
+  if (/DISTINCT LANGUAGES/i.test(translatedText)) return group; // déjà dans la bonne langue
   if (Number(answer.responseStatus) === 429 || /^MYMEMORY WARNING/i.test(translatedText)) throw new QuotaError(translatedText);
   if (Number(answer.responseStatus) !== 200) throw new Error(`traduction : ${translatedText}`);
-  const lines = translatedText.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").split("\n");
-  // Décalées, les traductions seraient sous les mauvaises lignes : mieux vaut s'en passer.
-  return lines.length === count ? lines.map((line) => line.trim()) : [];
+  const text = translatedText.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  const lines = group.length === 1 ? [text.replace(/\n/g, " ")] : text.split("\n");
+  // Décalées, les traductions seraient sous les mauvaises lignes.
+  return lines.length === group.length ? lines.map((line, i) => line.trim() || group[i]) : null;
 }
 
-const pending = new Map<string, Promise<string[]>>();
+const keyOf = (lines: string[], to: Language) => `translation:${to}:${lines.join("\n")}`;
 
-/** Une traduction par ligne, vide si elle manque. Gardée sur le PC : un morceau n'est demandé qu'une fois. */
+/** Traductions gardées sur le PC, une par ligne, vide si elle manque encore. */
+export function savedLines(lines: string[], to: Language): string[] {
+  return JSON.parse(localStorage.getItem(keyOf(lines, to)) ?? "null") ?? lines.map(() => "");
+}
+
+/** Une traduction par ligne. Chaque groupe reçu est gardé aussitôt : après un échec, seule la suite est redemandée. */
 export function translateLines(lines: string[], to: Language): Promise<string[]> {
-  const key = `translation:${to}:${lines.join("\n")}`;
-  const saved = localStorage.getItem(key);
-  if (saved) return Promise.resolve(JSON.parse(saved));
-  const running = pending.get(key) ?? fetchAll(lines, to, key).finally(() => pending.delete(key));
-  pending.set(key, running);
-  return running;
+  const key = keyOf(lines, to);
+  // Verrou commun à toutes les fenêtres : la deuxième trouve le travail de la première déjà fait.
+  return navigator.locks.request(key, async () => {
+    const texts = savedLines(lines, to);
+    const queue = batches(lines.filter((_, i) => !texts[i]));
+    for (let group = queue.shift(); group; group = queue.shift()) {
+      const query = new URLSearchParams({ q: group.join("\n"), langpair: `autodetect|${to}` });
+      const answer = await fetch(`https://api.mymemory.translated.net/get?${query}`);
+      if (answer.status === 429) throw new QuotaError("429");
+      const found = readAnswer(await answer.json(), group);
+      if (!found) {
+        queue.unshift(...group.map((line) => [line])); // redemandées une à une
+        continue;
+      }
+      for (const [i, line] of lines.entries()) texts[i] ||= found[group.indexOf(line.trim())] ?? "";
+      save(key, JSON.stringify(texts));
+    }
+    return texts;
+  });
 }
 
-async function fetchAll(lines: string[], to: Language, key: string) {
-  const found = new Map<string, string>();
-  for (const group of batches(lines)) {
-    const query = new URLSearchParams({ q: group.join("\n"), langpair: `autodetect|${to}` });
-    const answer = await fetch(`https://api.mymemory.translated.net/get?${query}`);
-    if (answer.status === 429) throw new QuotaError("429");
-    for (const [i, text] of readAnswer(await answer.json(), group.length).entries()) found.set(group[i], text);
-  }
-  const texts = lines.map((line) => found.get(line.trim()) ?? "");
+function save(key: string, value: string) {
   try {
-    localStorage.setItem(key, JSON.stringify(texts));
+    localStorage.setItem(key, value);
   } catch {
     localStorage.clear(); // plein : il ne contient que des traductions
+    localStorage.setItem(key, value);
   }
-  return texts;
 }

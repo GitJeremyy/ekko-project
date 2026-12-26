@@ -168,8 +168,8 @@ function showScreens() {
   for (const [i, s] of screens.entries()) {
     const label = document.createElement("label");
     label.className = "row";
-    const box = Object.assign(document.createElement("input"), { type: "checkbox", value: s.name });
-    box.checked = !settings?.disabledScreens.includes(s.name);
+    const box = Object.assign(document.createElement("input"), { type: "checkbox", value: s.id });
+    box.checked = !settings?.disabledScreens.includes(s.id);
     label.append(`${t("Écran")} ${i + 1} (${s.width} × ${s.height})`, box);
     $("screens").append(label);
   }

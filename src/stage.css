@@ -142,7 +142,7 @@
 .progress { display: flex; align-items: center; gap: 0.12em; }
 .time { min-width: 2.4em; font-size: max(0.2em, 10px); font-weight: 600; font-variant-numeric: tabular-nums; opacity: 0.85; }
 /* Zone à saisir plus haute que le trait. Ses bords gauche et droit sont ceux du trait. */
-.timeline { flex: 1; padding: max(0.1em, 6px) 0; }
+.timeline { flex: 1; touch-action: none; padding: max(0.1em, 6px) 0; }
 .rail { position: relative; height: max(0.055em, 3px); border-radius: 1em; background: color-mix(in srgb, var(--text) 28%, transparent); }
 .played { width: calc(var(--at, 0) * 100%); height: 100%; border-radius: inherit; background: var(--accent); }
 .rail::after {

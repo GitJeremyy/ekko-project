@@ -38,6 +38,7 @@ pub struct Settings {
     pub text_color: String,
     pub accent_color: String,
     pub shadow_color: String,
+    /// Identifiants donnés par `windows_ui::screen_id`.
     pub disabled_screens: Vec<String>,
     /// Décalage en millisecondes, par titre.
     pub offsets: BTreeMap<String, i32>,

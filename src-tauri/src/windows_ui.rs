@@ -10,8 +10,27 @@ use tauri::{
     AppHandle, Emitter, Listener, Manager, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
 };
 
+use windows::{
+    core::{HSTRING, PCWSTR},
+    Win32::{
+        Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW},
+        UI::WindowsAndMessaging::EDD_GET_DEVICE_INTERFACE_NAME,
+    },
+};
+
 const OVERLAY: &str = "overlay-";
 const FULL_SCREEN: &str = "full";
+
+/// Identifiant du moniteur branché sur cette sortie : son modèle et sa prise. Le nom de la sortie, comme
+/// `\\.\DISPLAY1`, change au fil des veilles et des branchements ; il ne sert qu'à défaut.
+pub fn screen_id(output: &str) -> String {
+    let mut monitor = DISPLAY_DEVICEW { cb: size_of::<DISPLAY_DEVICEW>() as u32, ..Default::default() };
+    let name = HSTRING::from(output);
+    let found = unsafe { EnumDisplayDevicesW(PCWSTR(name.as_ptr()), 0, &mut monitor, EDD_GET_DEVICE_INTERFACE_NAME) };
+    let id = String::from_utf16_lossy(&monitor.DeviceID);
+    let id = id.trim_end_matches('\0');
+    if found.as_bool() && !id.is_empty() { id.into() } else { output.into() }
+}
 
 /// Aligne les fenêtres sur les écrans branchés, à chaque réglage modifié et toutes les 2 s
 /// (branchement à chaud, changement d'échelle, sortie de veille).
@@ -29,7 +48,7 @@ fn sync_overlays(app: &AppHandle) -> tauri::Result<()> {
     let mut wanted = HashMap::new();
     for monitor in app.available_monitors()? {
         let name = monitor.name().cloned().unwrap_or_default();
-        if settings.visible && !settings.disabled_screens.contains(&name) {
+        if settings.visible && !settings.disabled_screens.contains(&screen_id(&name)) {
             let id: String = name.chars().filter(char::is_ascii_alphanumeric).collect();
             wanted.insert(format!("{OVERLAY}{id}"), *monitor.work_area());
         }
@@ -272,4 +291,21 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         })
         .build(app)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_screen_is_known_by_its_monitor_or_by_its_name() {
+        assert_eq!(screen_id("inconnu"), "inconnu");
+        // Première sortie allumée de ce PC, s'il a un écran.
+        let mut output = DISPLAY_DEVICEW { cb: size_of::<DISPLAY_DEVICEW>() as u32, ..Default::default() };
+        let lit = (0..16).any(|i| unsafe { EnumDisplayDevicesW(None, i, &mut output, 0) }.as_bool() && output.StateFlags.0 & 1 != 0);
+        if lit {
+            let id = screen_id(String::from_utf16_lossy(&output.DeviceName).trim_end_matches('\0'));
+            assert!(id.starts_with(r"\\?\DISPLAY#"), "{id}");
+        }
+    }
 }

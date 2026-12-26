@@ -139,6 +139,9 @@ const rect = (node: Element) => {
 // La taille des paroles change à chaque ligne : on signale la zone dès qu'elle bouge.
 let sent = "";
 let busy = false;
+/** Déplacée d'un écran à l'autre, la fenêtre garde le même contenu, mais ses zones ont changé de place. */
+let moves = 0;
+getCurrentWebviewWindow().onMoved(() => moves++);
 setInterval(async () => {
   const empty = root.classList.contains("off") || !root.offsetWidth || !root.innerText.trim();
   let area = empty ? null : rect(root);
@@ -155,7 +158,7 @@ setInterval(async () => {
   }
   // Entre deux boutons, un clic mal visé ne doit pas atteindre la fenêtre du dessous.
   for (const bar of root.querySelectorAll(".bar, .volume-pop, .menu, .offsets")) buttons.push(["", rect(bar)]);
-  const key = JSON.stringify([area, buttons]);
+  const key = JSON.stringify([area, buttons, moves]);
   if (busy || dragging || key === sent) return;
   busy = true;
   await setHitArea(area, buttons).then(() => (sent = key), console.error);

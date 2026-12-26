@@ -71,7 +71,7 @@ export function changeOffset(all: Settings["offsets"], now: Now, change: (ms: nu
 }
 
 export interface Screen {
-  name: string;
+  id: string;
   width: number;
   height: number;
 }

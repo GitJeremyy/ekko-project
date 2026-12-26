@@ -150,7 +150,11 @@ root.addEventListener("pointerup", (e) => {
   slide(e, true);
   held = null;
 });
-root.addEventListener("pointercancel", () => (held = null));
+// Geste repris par Windows : sans cela, la barre et les paroles resteraient figées.
+root.addEventListener("pointercancel", () => {
+  held = null;
+  live.releaseScrub();
+});
 
 const shift = (by: number) => live.stage.note(`${t("Décalage du titre")} ${offsetText(live.shiftOffset(by))}`);
 const KEYS: Record<string, () => unknown> = {
