@@ -86,7 +86,7 @@ fn set_snapshot(app: &AppHandle, snapshot: Option<Snapshot>) {
 }
 
 fn cache_dir(app: &AppHandle) -> PathBuf {
-    app.path().app_cache_dir().unwrap_or_else(|_| std::env::temp_dir().join("MyVerse"))
+    app.path().app_cache_dir().unwrap_or_else(|_| std::env::temp_dir().join("Ekko"))
 }
 
 /// Numéro de la dernière recherche lancée : une plus ancienne, qui finirait après elle, est ignorée.
@@ -386,7 +386,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("MyVerse n'a pas pu démarrer")
+        .expect("Ekko n'a pas pu démarrer")
         .run(|_, event| {
             // Fermer les fenêtres laisse l'application dans la zone de notification.
             if let RunEvent::ExitRequested { code: None, api, .. } = event {

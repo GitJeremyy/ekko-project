@@ -68,9 +68,9 @@ export const EN: Record<string, string> = {
   "Mot chanté": "Sung word",
   "Ombre": "Shadow",
   "Démarrage": "Startup",
-  "Lancer MyVerse avec Windows": "Start MyVerse with Windows",
-  "Fermer cette fenêtre laisse MyVerse actif près de l'horloge. Pour l'arrêter : clic droit sur son icône, puis Quitter.":
-    "Closing this window leaves MyVerse running next to the clock. To stop it, right-click its icon, then choose Quit.",
+  "Lancer Ekko avec Windows": "Start Ekko with Windows",
+  "Fermer cette fenêtre laisse Ekko actif près de l'horloge. Pour l'arrêter : clic droit sur son icône, puis Quitter.":
+    "Closing this window leaves Ekko running next to the clock. To stop it, right-click its icon, then choose Quit.",
   "Morceau instrumental, sans paroles": "Instrumental, no lyrics",
   "Paroles trouvées, mais sans minutage": "Lyrics found, but without timing",
   "Paroles minutées mot par mot": "Lyrics timed word by word",

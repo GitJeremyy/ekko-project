@@ -64,7 +64,7 @@ fn sync_overlays(app: &AppHandle) -> tauri::Result<()> {
             Some(window) => window,
             None => {
                 let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("overlay.html".into()))
-                    .title("MyVerse")
+                    .title("Ekko")
                     .transparent(true)
                     .decorations(false)
                     .shadow(false)
@@ -109,7 +109,7 @@ pub fn open_full_screen(from: &WebviewWindow, [left, top, right, bottom]: [f64; 
     let cover = [left + x, top + y, right + x, bottom + y];
     *app.state::<App>().full_screen_from.lock().unwrap() = Some((from.label().to_string(), cover));
     let window = WebviewWindowBuilder::new(app, FULL_SCREEN, WebviewUrl::App("full.html".into()))
-        .title("MyVerse")
+        .title("Ekko")
         .decorations(false)
         .shadow(false)
         .transparent(true)
@@ -162,7 +162,7 @@ pub fn open_settings(app: &AppHandle) {
             return;
         }
         let built = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::App("index.html".into()))
-            .title("MyVerse")
+            .title("Ekko")
             .inner_size(960.0, 780.0)
             .min_inner_size(560.0, 480.0)
             .center()
@@ -259,7 +259,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
 
     TrayIconBuilder::<Wry>::new()
         .icon(app.default_window_icon().expect("icône fournie par tauri.conf.json").clone())
-        .tooltip("MyVerse")
+        .tooltip("Ekko")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {

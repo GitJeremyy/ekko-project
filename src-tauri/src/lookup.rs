@@ -33,7 +33,7 @@ static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
     let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
     ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(15)))
-        .user_agent("MyVerse")
+        .user_agent("Ekko")
         .tls_config(tls)
         .build()
         .into()
@@ -406,7 +406,7 @@ mod tests {
     #[test]
     #[ignore = "réseau : cargo test -- --ignored"]
     fn a_clip_gets_its_own_timing_and_the_album_cover() {
-        let dir = std::env::temp_dir().join("myverse-test-clip");
+        let dir = std::env::temp_dir().join("ekko-test-clip");
         let _ = std::fs::remove_dir_all(&dir);
         let audio = Track {
             key: "p".into(),
@@ -435,7 +435,7 @@ mod tests {
     #[test]
     #[ignore = "réseau : cargo test -- --ignored"]
     fn lyrics_filed_under_the_first_artist_are_found() {
-        let dir = std::env::temp_dir().join("myverse-test-artists");
+        let dir = std::env::temp_dir().join("ekko-test-artists");
         let _ = std::fs::remove_dir_all(&dir);
         let track = Track {
             title: "Creepin' (with The Weeknd & 21 Savage)".into(),
@@ -451,7 +451,7 @@ mod tests {
     #[test]
     #[ignore = "réseau : cargo test -- --ignored"]
     fn both_services_answer() {
-        let dir = std::env::temp_dir().join("myverse-test");
+        let dir = std::env::temp_dir().join("ekko-test");
         let _ = std::fs::remove_dir_all(&dir);
         let track = Track {
             title: "Blinding Lights".into(),

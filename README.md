@@ -1,10 +1,10 @@
-# MyVerse
+# Ekko
 
 Affiche à l'écran les paroles du morceau en cours dans l'application Spotify pour Windows, et allume chaque mot quand il est chanté. Projet personnel, non prévu pour être diffusé.
 
 ## Utiliser
 
-Installe `src-tauri/target/release/bundle/nsis/MyVerse_0.10.2_x64-setup.exe`, puis lance un morceau dans Spotify. L'icône près de l'horloge permet d'afficher ou masquer les paroles, de verrouiller l'affichage, de changer de style ou d'animation, d'ouvrir les réglages et de quitter.
+Installe `src-tauri/target/release/bundle/nsis/Ekko_0.11.0_x64-setup.exe`, puis lance un morceau dans Spotify. L'icône près de l'horloge permet d'afficher ou masquer les paroles, de verrouiller l'affichage, de changer de style ou d'animation, d'ouvrir les réglages et de quitter.
 
 - **Karaoké** : la ligne chantée, dont chaque mot bondit, et la suivante en petit.
 - **Dérive 3D** : deux rangées courtes sur un plan qui se balance. Les mots se matérialisent doucement ; la rangée finie glisse vers le haut, se floute puis s'évapore. La rotation se règle, de 0 à 45°.
@@ -62,7 +62,7 @@ Le même fichier suffit pour une autre personne (Windows 10 ou 11, application S
 - Quand toutes les paroles sont affichées avec leur traduction, leur texte est envoyé à [MyMemory](https://mymemory.translated.net), sans compte ni clé. Le service offre environ 5000 caractères par jour, soit 3 à 5 morceaux ; chaque traduction est gardée sur le PC.
 - La pochette est celle de Spotify, prise en plus grand chez [Deezer](https://developers.deezer.com), qui reçoit le titre et le premier artiste. Quand Spotify joue un clip, il ne fournit qu'une vue de la vidéo : la pochette vient alors de Deezer, et les paroles d'une fiche calée sur le clip s'il en existe une.
 - Le visualiseur écoute le son de Spotify seul, sans rien enregistrer ni envoyer. Sur un Windows 10 trop ancien pour isoler un programme, il écoute tout le son du PC.
-- Réglages : `%APPDATA%\dev.myverse.desktop\settings.json`. Cache : `%LOCALAPPDATA%\dev.myverse.desktop`.
+- Réglages : `%APPDATA%\dev.myverse.desktop\settings.json`. Cache : `%LOCALAPPDATA%\dev.myverse.desktop`. Ce dossier garde l'ancien nom de l'application (MyVerse) : le changer ferait perdre les réglages.
 
 ## Limites
 
